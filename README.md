@@ -1,6 +1,6 @@
 # 自助點餐實驗線上版
 
-受試者網址（發佈後填入）
+受試者網址：https://qwe111370-del.github.io/kiosk-ordering-experiment/
 
 直接開啟網址會在正式站自動分組。參數可用 `&` 合併，例如 `?test&g=Aa&admin`。
 
@@ -12,8 +12,8 @@
 
 1. 建立新的 Google 試算表，從「擴充功能 → Apps Script」開啟綁定的指令碼專案。
 2. 以 `apps_script/Code.gs` 的全文取代編輯器內容並儲存。執行 `setupSheets`，依提示授權並確認工作表已建立。首次取號也會自動建表。
-3. 選「部署 → 新增部署 → 網頁應用程式」，執行身分選「我」，存取權選「所有人」。部署後複製以 `/exec` 結尾的網頁應用程式網址（發佈後填入）。
-4. 在 `index.html` 的 `CLOUD_URL` 將 `__CLOUD_URL__` 換成該網址，保留引號。將 `index.html` 與 `assets/` 一起發佈到 HTTPS 網站，先用 `?test` 完成一次問卷並核對測試資料。
+3. 選「部署 → 新增部署 → 網頁應用程式」，執行身分選「我」，存取權選「所有人」。部署後複製以 `/exec` 結尾的網頁應用程式網址。
+4. 在 `index.html` 的 `CLOUD_URL` 填入該網址，保留引號（目前已填）。將 `index.html` 與 `assets/` 一起發佈到 HTTPS 網站，先用 `?test` 完成一次問卷並核對測試資料。
 
 ## 分組規則
 

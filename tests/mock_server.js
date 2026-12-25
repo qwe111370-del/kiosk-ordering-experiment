@@ -108,7 +108,7 @@ function createServer() {
       if (req.method === 'GET' && ['/', '/index.html'].includes(url.pathname)) {
         const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
         res.writeHead(200, {'Content-Type':'text/html;charset=utf-8'});
-        return res.end(html.replace('__CLOUD_URL__', '/exec'));
+        return res.end(html.replace(/const CLOUD_URL='[^']*'/, "const CLOUD_URL='/exec'"));
       }
       if (req.method === 'GET' && url.pathname === '/walkthrough.js') {
         res.writeHead(200, {'Content-Type':'text/javascript;charset=utf-8'});

@@ -132,7 +132,7 @@ function show(id){
   else window.removeEventListener('beforeunload',warnLeaving);
 }
 function warnLeaving(e){e.preventDefault();e.returnValue=true}
-const CLOUD_URL='__CLOUD_URL__';
+const CLOUD_URL='https://script.google.com/macros/s/AKfycbyUGINPLOG2MiUZ2XVrd5KR7TT6PTRKvZuYGs6Fjp-pWvwESPiyUTaCmVu3RhMAerxV2Q/exec';
 const params=new URLSearchParams(location.search);
 const TEST_COHORT=params.has('test'), STATION=TEST_COHORT?'test':'formal', ADMIN=params.has('admin');
 const GROUP=modes.find(g=>g.toLowerCase()===(params.get('g')||'').toLowerCase())||'';
