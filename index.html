@@ -1,0 +1,554 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>北科自助點餐機｜正式實驗</title><style>
+:root{--yellow:#f5b52b;--ink:#26221e;--mute:#6b6761;--line:#dedcd7;--off:#dcdcdc;--card:#fafafa;--bg:#eceae6;--red:#b5202f}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:20px}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.3;margin:4px 0}h2{font-size:22px;margin:8px 0 12px}h3{font-size:18px;margin:26px 0 6px}p{margin:8px 0}
+a{color:#8d2d19}footer{font-size:13px;color:var(--mute)}
+.hidden{display:none!important}.small{font-size:13px;color:var(--mute)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.panel{background:#fff;padding:28px;border-radius:18px;box-shadow:0 2px 14px #0000001a;margin:14px 0}
+button{border:2px solid var(--line);background:#fff;color:var(--ink);padding:10px 18px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:hover:not(:disabled){filter:brightness(.96)}button:disabled{cursor:default}
+:focus-visible{outline:3px solid #1f5fae;outline-offset:2px}
+.yellow{background:var(--yellow);border-color:var(--yellow)}.yellow:disabled{background:var(--off);border-color:var(--off);color:#777}
+.notice{background:#fff7e0;border-left:5px solid var(--yellow);border-radius:4px;padding:10px 14px;margin:10px 0}
+.brief{padding-left:1.3em;margin:8px 0}.brief li{margin:6px 0}
+input,select,textarea{font:inherit;padding:10px 12px;border:1px solid #a9a69f;border-radius:8px;width:100%;background:#fff;min-height:46px}
+.field{display:block;margin:14px 0}.field span{display:block;margin-bottom:5px;font-weight:700}
+.fieldGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0 16px}
+.task{padding:14px 16px;background:#fff7e0;border-left:6px solid var(--yellow);border-radius:4px}
+.progress{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}.progress i{height:7px;background:#e0dfd8;border-radius:10px}.progress .done{background:var(--yellow)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{padding:14px;background:#f6f4ee;border-radius:10px}.stat b{font-size:25px;display:block}
+.table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}.table th,.table td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.question{border-bottom:1px solid var(--line);padding:16px 0}
+.scale{display:flex;gap:6px;margin-top:10px}
+.scale label{flex:1;display:grid;place-items:center;min-height:46px;border:1px solid #bdbab3;border-radius:8px;cursor:pointer;font-weight:700;position:relative}
+.scale input{position:absolute;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.scale label:has(:checked){background:var(--yellow);border-color:var(--yellow)}.scale label:has(:focus-visible){outline:3px solid #1f5fae;outline-offset:2px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+
+/* 任務進行中：左側任務說明，右側直立式點餐機 */
+.playing main{max-width:1120px;padding:12px}.playing #pageHead,.playing footer{display:none}
+#play{display:grid;grid-template-columns:minmax(260px,340px) auto;gap:24px;justify-content:center;background:none;box-shadow:none;padding:0;margin:0}
+.guide{background:#fff;border-radius:18px;padding:22px;align-self:start;position:sticky;top:12px;box-shadow:0 2px 14px #0000001a}
+.guide .task{font-size:17px;margin:14px 0}.guide>button{width:100%;margin-top:10px}.guide #clock{font-variant-numeric:tabular-nums}
+.quiet{border-color:transparent;color:var(--mute);font-weight:400}
+
+/* 點餐機：配置依 Lee et al. (2025) Fig. 4–9 */
+.kiosk{width:clamp(500px,64dvh,640px);height:calc(100dvh - 24px);min-height:570px;max-height:1120px;background:var(--card);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 4px 26px #0003;font-size:14px;line-height:1.35}
+.kiosk button,.mini button{border:0;border-radius:12px;box-shadow:0 2px 6px #0002;background:#fff;font-size:14px;min-height:36px;padding:6px 12px}
+.kiosk .on,.mini .on{box-shadow:inset 0 0 0 3px var(--yellow),0 2px 6px #0002}
+.kiosk button:disabled,.mini button:disabled{background:var(--off);color:#777;box-shadow:none}
+.kiosk .yellow:not(:disabled),.mini .yellow:not(:disabled){background:var(--yellow)}
+.kview{position:relative;flex:1;min-height:0;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--card)}
+.banner{flex:0 0 clamp(62px,13%,150px);background:#120b07 url(assets/banner.webp) right 45%/cover;color:#fff;display:flex;flex-direction:column;justify-content:center;padding-left:26px}
+.banner b{font-size:22px;color:var(--yellow)}.banner span{font-size:13px}
+.topbar{display:flex;align-items:center;gap:8px;padding:6px 14px;box-shadow:0 2px 6px #0001;z-index:1}.topbar strong{font-size:17px;margin-right:auto}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.kiosk .pill,.mini .pill{border-radius:20px;min-height:32px;padding:4px 16px}
+.shop{flex:1;min-height:0;display:grid;grid-template-columns:126px 1fr;background:#dadada}
+.cats{background:#ebebea;padding:6px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.kiosk .cats button,.mini .cats button{display:flex;align-items:center;gap:4px;text-align:left;padding:4px 5px;font-size:13px;white-space:nowrap;min-height:29px;flex:1 1 0;max-height:52px}.cats .pic,.cats span{width:26px!important;flex:0 0 26px!important}
+.goods{overflow:auto;padding:8px 10px 14px}.goods .pills{justify-content:center;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.good{background:var(--card);border-radius:12px;box-shadow:0 2px 6px #0002;padding:6px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.good .pic{width:72%}.good b{font-size:13px;min-height:2.7em;display:grid;place-items:center}.good small{color:var(--mute)}
+.good div{display:flex;gap:5px;margin-top:5px;width:100%}.good div button{flex:1;padding:4px 2px;font-size:13px}
+.pic{display:block;aspect-ratio:1;background-size:400% 300%;mix-blend-mode:multiply}
+.order{background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -3px 12px #0002;padding:10px 16px 12px;display:grid;grid-template-columns:1fr 122px;gap:8px 14px;z-index:1;min-height:112px}
+.orderHead{display:flex;align-items:center;gap:12px;min-height:32px}.orderHead b{font-size:15px}
+.kiosk .cancel{min-height:32px;color:var(--red);padding:4px 12px}
+.sum{text-align:right;align-self:center}.sum b{font-size:18px}
+.line{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;min-height:40px}.line+.line{margin-top:3px}.line small{display:block;color:var(--mute)}.line button{min-width:104px}
+.empty{color:var(--mute);text-align:center;padding:14px 0}
+.kiosk .done{align-self:end;min-height:58px;font-size:17px;width:100%}
+.overlay{position:absolute;inset:0;background:#0000008c;display:grid;place-items:center;z-index:5}
+.window{position:relative;width:86%;height:90%;background:var(--card);border-radius:20px;box-shadow:0 8px 30px #0005}
+.kiosk .x{position:absolute;right:-14px;top:-14px;width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;padding:0;z-index:2}
+.sheet{height:100%;display:flex;flex-direction:column;min-height:0;padding:14px 24px}
+.sheetHead{display:flex;gap:18px;align-items:center;border-bottom:2px solid #cfcfcf;padding-bottom:8px;margin-bottom:10px}.sheetHead .pic{width:clamp(76px,15dvh,140px)}
+.sheetHead h2{font-size:17px;margin:0}.sheetHead .hint{margin:4px 0}.price{background:#e2e2e2;border-radius:20px;padding:2px 12px;font-weight:700;font-size:13px;margin-left:8px;white-space:nowrap}
+.sheetBody{flex:1;min-height:0;overflow:auto;padding:2px 4px 8px}
+.sheetFoot{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding-top:10px}.kiosk .sheetFoot button{min-height:46px;font-size:16px}
+.step{display:flex;align-items:center;gap:10px}.kiosk .step button,.mini .step button{width:34px;min-height:34px;padding:0;border-radius:9px;font-size:20px;line-height:1}.step b{min-width:22px;text-align:center;font-size:16px}
+.hint{color:var(--mute);align-self:center}
+.picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 9px;margin-top:12px}
+.kiosk .pick{width:100%;padding:6px 3px;display:flex;flex-direction:column;align-items:center;min-height:112px;font-size:13px}.pick .pic{width:min(70px,84%)}.pick small{font-weight:400;color:var(--mute)}
+.pick:disabled .pic{opacity:.45}.flavor{display:flex;gap:4px;margin-top:6px}.kiosk .flavor button{flex:1;padding:2px;font-size:12px;border-radius:16px;min-height:32px;white-space:nowrap}
+.sec{color:var(--mute);font-weight:700;margin:4px 0}
+.opt{display:grid;grid-template-columns:minmax(88px,120px) 1fr;align-items:center;min-height:clamp(37px,5.6dvh,58px);padding-left:12px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kiosk .trio button,.mini .trio button{padding:4px;white-space:nowrap}
+.methods{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px 0 10px}.kiosk .methods button{min-height:clamp(66px,11dvh,92px);font-size:15px}.methods svg{display:block;margin:0 auto 6px;width:38px;height:32px}
+.bill{display:flex;justify-content:space-between;padding:4px 0}.bill.total{border-top:1px solid #cfcfcf;font-size:17px;font-weight:700;margin-top:4px;padding-top:8px}
+.ask{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:18px;font-weight:700}
+.askArt{display:flex;align-items:center;gap:18px}.askArt svg{height:clamp(110px,24dvh,210px);width:auto}
+.hardware{flex:0 0 clamp(120px,21%,200px);background:linear-gradient(#5b5c5e,#38393b);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px 24px;position:relative;z-index:6}
+.kiosk .hardware button{background:none;box-shadow:none;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:0;padding:0}.hardware svg{flex:1;min-height:0;max-width:100%}
+.hardware i{position:absolute;top:-13px;width:0;height:0;border:14px solid transparent;border-top-color:var(--yellow);border-bottom:0;margin-left:-14px}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:max-content;max-width:88%;background:#26221e;color:#fff;border-radius:10px;padding:10px 18px;z-index:9;font-size:15px;box-shadow:0 4px 14px #0005}
+/* 兩種呈現方式用同樣的方向與時間，只差在換頁或疊窗 */
+.inR{animation:inR .3s ease-out}.outL{animation:outL .3s ease-out forwards}.inL{animation:inL .3s ease-out}.dim{animation:dim .3s ease-out}
+@keyframes inR{from{transform:translateX(100%)}}@keyframes outL{to{transform:translateX(-100%)}}@keyframes inL{from{transform:translateX(-100%)}}@keyframes dim{from{background:#0000}}
+/* 模擬發票 */
+.printer{width:min(100%,330px);margin:0 auto;text-align:center}.printer-head{position:relative;z-index:2;background:#33353a;padding:9px 16px 12px;border-radius:10px;color:#fff;font-weight:700}.printer-slot{height:8px;border-radius:6px;margin:7px auto 0;width:90%;background:#08090b}
+.paper-feed{overflow:hidden;display:flex;justify-content:center;margin-top:-6px;padding:0 8px 10px}.invoice-paper{background:#fff;width:84%;padding:18px 16px 14px;text-align:left;border:1px solid #ddd;box-shadow:0 5px 12px #0002;animation:feed .85s ease-out both}
+.invoice-title{font-size:18px;font-weight:900;text-align:center}.invoice-subtitle{text-align:center;font-size:12px}.invoice-dash{border-top:1px dashed #777;margin:8px 0}.invoice-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.7}.invoice-disclaimer{font-size:11px;text-align:center;font-weight:700;margin:8px 0 0}
+@keyframes feed{from{transform:translateY(-100%)}}
+/* 偏好問卷的四種介面縮圖，直接用實際畫面縮小 */
+.prefGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.prefCard{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.mini{zoom:.56;width:560px;height:760px;margin:10px auto;position:relative;overflow:hidden;border-radius:14px;border:2px solid #cfcdc8;font-size:14px;line-height:1.35;user-select:none}
+.mini .x{position:absolute;right:-14px;top:-14px;width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;padding:0}.mini .opt{min-height:52px}.mini .sheetHead .pic{width:120px}.mini .sheetFoot button{min-height:46px;font-size:16px}
+@media(max-width:900px){#play{grid-template-columns:minmax(0,1fr);gap:12px}.guide{position:static;padding:14px}.kiosk{width:100%;max-width:640px;margin:auto;height:92dvh}.fieldGrid{grid-template-columns:1fr}}
+@media(max-width:560px){main,.playing main{padding:8px}.panel{padding:16px}.shop{grid-template-columns:86px 1fr}.cats .pic{display:none}.goods{padding:6px}.grid{grid-template-columns:1fr 1fr}.order{grid-template-columns:1fr 92px;padding:8px 10px}.line button{min-width:0}.picks{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet{padding:12px}.opt{grid-template-columns:82px 1fr;padding-left:0}.trio{gap:5px}.kiosk .trio button{font-size:12px}.window{width:92%}.kiosk .x{right:-8px}.prefGrid{grid-template-columns:1fr}.scale{gap:3px}.mini{zoom:.5}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important}}
+</style><main><div id="pageHead" class="row"><div><span class="small">認知人因｜Usability and User Experience</span><h1>自助點餐機操作體驗研究</h1></div><span class="small">五任務 · 四個版本</span></div>
+<section id="intro" class="panel"><h2>實驗說明</h2><p>本實驗目的為了解使用者操作點餐機的經驗。您將使用一套模擬介面完成五項任務，再填寫操作體驗問卷。</p><h3>怎麼進行</h3><ul class="brief"><li>每項任務讀完說明後按「開始此任務」，即開始計時。</li><li>完成後按「送出本項任務，前往下一項」；第五項操作完成後按「完成操作，前往問卷」。</li><li>請依各任務的要求自行操作，不必猜測研究目的。遇到困難可以照自己的方式嘗試，若無法完成亦可結束，不須刻意作答正確。</li><li>請正常操作，不要使用瀏覽器返回鍵或重新整理。為避免影響結果，任務中請勿與他人討論。</li><li>操作與問卷請依您自己的實際體驗回答。</li></ul><h3>資料與權益</h3><ul class="brief"><li>沒有真正的付款或發票，也不需提供姓名、電話、信用卡等資訊。</li><li>過程會記錄匿名基本資料、操作項目、點擊時間和問卷答案；按下開始後，系統會依性別平均分配介面組別，並給予匿名編號。</li><li>完成並送出問卷後，匿名基本資料、操作紀錄（含作答時間）與問卷答案會自動上傳到研究者的 Google 試算表，此裝置的瀏覽器也會保留一份備份。中途退出則不上傳作答，只保留匿名編號、組別、性別與開始時間。</li><li>您可以隨時中斷，不需負擔任何責任。</li></ul><h2>受試者基本資料</h2><p id="deviceNotice" class="notice hidden">偵測到手機或平板，請改用電腦上的 Chrome 或 Edge 參與實驗。</p><div id="testingBanner" class="notice hidden">測試專用：受試者代號以 TEST- 開頭，與正式資料完全分開。</div><div id="jsCheck" class="notice" role="status"><b>互動功能尚未啟動。</b><br>若這段訊息一直顯示，請用支援 JavaScript 的瀏覽器開啟網頁。</div><form id="demog" novalidate onsubmit="submitDemog(event)"><label class="field"><span>實驗主持人</span><select id="host" required><option value="">名單載入中…</option></select></label><label class="field"><span>匿名受試者編號（開始後自動分配）</span><input id="pid" readonly placeholder="同意並按開始後自動分配" autocomplete="off"></label><div class="fieldGrid"><label class="field"><span>年齡（20–39）</span><input id="age" type="number" min="20" max="39" step="1" inputmode="numeric" required></label><label class="field"><span>性別</span><select id="gender" required><option value="">請選擇</option><option>女</option><option>男</option><option>其他</option><option>不願回答</option></select></label><label class="field"><span>自助點餐機使用熟悉度</span><select id="familiar" required><option value="">請選擇</option><option>從未使用</option><option>不太熟悉</option><option>普通</option><option>熟悉</option><option>非常熟悉</option></select></label></div><p><label><input id="consent" type="checkbox" required style="width:auto;min-height:20px" /> 我已閱讀上述實驗說明，了解本次操作與匿名紀錄並自願同意參與。</label></p><p id="formError" role="alert" style="color:#a42024;font-weight:700" aria-live="polite"></p><button id="startButton" type="submit" class="yellow" disabled>開始實驗</button></form><p id="storageStatus" role="status" class="small"></p><div id="history" class="adminOnly hidden"></div></section>
+<section id="ready" class="panel hidden"><div id="readyContent"></div><button class="yellow" onclick="startTask()">開始此任務</button></section>
+<section id="play" class="panel hidden"><aside class="guide"><div class="row"><b id="taskNum"></b><span id="clock" class="adminOnly hidden" aria-live="off">0.0 秒</span></div><div id="progress" class="progress"></div><div id="taskText" class="task"></div><button class="yellow" id="finishTaskButton" onclick="finishTask()">送出本項任務，前往下一項</button><p class="small">各項操作完成後，按上方按鈕前往下一項或問卷。不確定也可送出，系統先不告知正確性。</p><button class="quiet" onclick="abandon()">退出本次實驗（不儲存）</button></aside><div id="kiosk" class="kiosk"><div class="kview"><div id="base" class="screen"></div><div id="fullEditor" class="screen hidden"></div><div id="overlay" class="overlay hidden"></div></div><div id="hardware" class="hardware hidden"></div><div id="toast" class="toast hidden" role="status"></div></div></section>
+<section id="survey" class="panel hidden"><h2>使用體驗問卷</h2><p>請根據剛才實際操作的同一版本回答。此處不顯示任務分數。</p><form id="questionForm" onsubmit="submitSurvey(event)"><h3>系統使用性量表 SUS（5 點）</h3><p class="small">1＝非常不同意，5＝非常同意；題目為中文翻譯。</p><div id="susQuestions"></div><h3>推薦意願 NPS（0–10）</h3><div id="npsQuestions"></div><h3>主觀感受（7 點）</h3><p class="small">1＝非常不同意，7＝非常同意。</p><div id="subjectQuestions"></div><h3>四種介面設計偏好（7 點）</h3><p>請觀察以下四種介面示意，分別依您的喜好評分。1＝非常不喜歡，7＝非常喜歡。</p><div id="prefDesigns"></div><h3>訪談回饋（選填）</h3><div id="interviewQuestions"></div><button class="yellow">送出問卷</button></form></section>
+<section id="result" class="panel hidden"><h2>實驗完成</h2><div id="results"></div><p id="saveStatus" role="status"></p><p class="small adminOnly hidden">完成資料會自動上傳到研究者的 Google 試算表。清除網站資料、關閉無痕視窗或更換裝置可能使瀏覽器備份無法取得。任務錯誤：目標項目未完成數；操作錯誤：明確偏離指定選項或客製化方向的點擊（並非原研究者觀察計次）。兩者分開保留。</p><button id="excelButton" class="yellow hidden" onclick="exportWorkbook(true)">下載完整實驗資料 Excel</button> <details class="adminOnly hidden"><summary>備用 CSV 格式</summary><button onclick="exportData(false,true)">下載本位受試者資料 CSV</button> <button onclick="exportData(true,true)">下載本位操作紀錄 CSV</button></details> <button class="adminOnly hidden" onclick="home()">下一位受試者</button></section>
+<footer>Lee, Y. S., Chen, S. C., Zhan, Y., &amp; Zheng, M. C. (2025). Design of interactive systems: Information visualization methods of self-service technology in fast food restaurants. <i>Computers in Human Behavior Reports, 17</i>, 100585. <a href="https://doi.org/10.1016/j.chbr.2024.100585" target="_blank" rel="noopener">原文 DOI</a><details class="adminOnly hidden"><summary>研究者備註（不屬於受試問卷）</summary><p>依論文 Task 1–5、四種介面操弄重建。介面配置、客製化選項與硬體提示參考原文 Fig. 4–9 重建；餐點圖片由 AI 產生，品牌、價格、文字翻譯、實際操作流程、掃碼付款模擬、計時及自動錯誤規則不是原始 Figma 原檔。前兩個任務完成後若操作不正確，下個任務將載入標準化起點，避免錯誤累積；原文連續任務可能不同。適合先試跑，正式研究前仍須確認實驗方法及量表授權。主觀感受題項由原文五構面各兩題改編；原文未公開精確題項，不可視同同一量表。偏好圖示為重建樣本，並非原 Figma。與原文不同處：客製化按鈕標明漢堡或飲料、提示圖與硬體用同一張圖、配餐選齊後自動切到飲料，任務不需要的功能會提示並記為偏離；四種介面一致。</p></details></footer></main>
+<script>
+const $=x=>document.getElementById(x), modes=['Aa','Ab','Ba','Bb'];
+// 客製化品項依原文 Fig. 6–8：min／def／max 為可選份數，goal 為任務三的目標，price 為加量加價。
+const model={bbq:{name:"燒烤醬",min:0,def:1,max:2,goal:1},sauce:{name:"番茄醬",min:0,def:1,max:2,goal:2},tomato:{name:"番茄（兩片）",min:0,def:1,max:2,goal:0,price:15},lettuce:{name:"原葉生菜",min:0,def:1,max:1,goal:1},bacon:{name:"厚切培根",min:0,def:1,max:2,goal:2,price:20},chicken:{name:"嫩煎雞腿排",min:1,def:1,max:2,goal:1,price:50},utensils:{name:"環保餐具",min:0,def:0,max:1,goal:1},ice:{name:"冰塊",min:0,def:1,max:2,goal:0}};
+const tasks=["餐點選擇：選擇辣味雞腿堡套餐，搭配黃金地瓜薯條、OREO 冰炫風、無糖綠茶，加入訂單。","更換餐點：取消訂單中的原餐點，改選 BLT 嫩脆雞腿堡套餐，搭配辣味雞腿、田園沙拉、零卡可樂，加入訂單。","客製化：漢堡加番茄醬、去掉兩片番茄、加厚切培根、索取環保餐具；飲料去冰。","電子優惠券：找到優惠券兌換頁，使用畫面提供的模擬手機 QR 碼完成兌換。","結帳：確認訂單，以信用卡付款，選擇個人發票並列印。"];
+// 餐點：[名稱, 價格或加價, 圖庫位置, 分類]。圖庫 m／s／d 為 assets 內 4×3 的圖片表。
+const MAINS=[['經典雙層牛肉堡',149,'m0','牛肉'],['雙層起司牛肉堡',139,'m1','牛肉'],['嫩煎雞腿堡',159,'m2','雞肉'],['香雞堡',119,'m3','雞肉'],['辣味雞腿堡',165,'m4','雞肉'],['雙層香雞堡',145,'m5','雞肉'],['起司雞肉堡',135,'m6','雞肉'],['鱈魚堡',129,'m7','魚肉'],['BLT 安格斯牛肉堡',189,'m8','牛肉'],['BLT 嫩脆雞腿堡',179,'m9','雞肉'],['雞塊（6 塊）',139,'m10','雞肉'],['原味脆雞（2 塊）',169,'m11','雞肉']];
+const SIDES=[['黃金地瓜薯條',13,'s0'],['薯條',0,'s1'],['蜜汁烤雞翅',0,'s2'],['香辣雞翅',0,'s3'],['雞塊',0,'s4'],['脆皮雞腿',13,'s5'],['OREO 冰炫風',0,'s6'],['田園沙拉',0,'s7'],['玉米濃湯',0,'s8'],['蘋果派',0,'s9']];
+const DRINKS=[['可樂',0,'d2'],['零卡可樂',0,'d1'],['檸檬汽水',0,'d4'],['紅茶',0,'d3'],['無糖綠茶',0,'d0'],['柳橙汁',10,'d5'],['熱美式咖啡',10,'d6'],['熱拿鐵',20,'d7'],['冰拿鐵',20,'d10'],['牛奶',10,'d8']];
+const CATS=[['超值套餐','m0'],['點心','d11',[['OREO 冰炫風',55,'s6'],['蛋捲冰淇淋',18,'d11'],['蘋果派',38,'s9']]],['咖啡','d7',[['熱美式咖啡',50,'d6'],['熱拿鐵',65,'d7'],['冰拿鐵',65,'d10']]],['各式飲品','d2',DRINKS.slice(0,6).map(x=>[x[0],38+x[1],x[2]])],['分享餐','m11',[['原味脆雞（2 塊）',119,'m11'],['雞塊（6 塊）',69,'m10'],['香辣雞翅',59,'s3']]],['兒童餐','s10',[['牛肉堡兒童餐',99,'s10']]],['輕食配餐','s7',[['田園沙拉',55,'s7'],['玉米濃湯',45,'s8'],['薯條',48,'s1']]],['電子優惠券','']];
+const target1={burger:'辣味雞腿堡',side:'黃金地瓜薯條',extra:'OREO 冰炫風',drink:'無糖綠茶',qty:1},target2={burger:'BLT 嫩脆雞腿堡',side:'辣味雞腿',extra:'田園沙拉',drink:'零卡可樂',qty:1};
+const DEVICE=matchMedia('(pointer:coarse)').matches&&matchMedia('(hover:none)').matches?'手機／平板':'電腦';
+const sus=["我想經常使用這個系統。","我覺得這個系統過於複雜。","我覺得這個系統容易使用。","我想我需要技術人員的協助才能使用這個系統。","我覺得這個系統的各項功能整合得很好。","我覺得這個系統有太多不一致之處。","我想大多數人能很快學會使用這個系統。","我覺得這個系統使用起來很笨拙。","我使用這個系統時很有信心。","我需要先學很多東西才能開始使用這個系統。"];
+const sub=["整體反應：我使用時感到自在。","整體反應：我覺得操作流程順暢。","版面呈現：畫面配置清楚。","版面呈現：我能快速找到需要的按鈕。","資訊傳達：餐點資訊容易理解。","資訊傳達：標籤能清楚說明按鈕功能。","學習能力：我能快速學會操作。","學習能力：我能記住操作步驟。","滿意度：我對操作體驗感到滿意。","滿意度：我願意再使用此介面。"];const interview=["哪項功能難用或體驗不佳？","最喜歡哪項功能？為什麼？","最不喜歡哪項功能？為什麼？","對自助點餐機有什麼建議或期待？"];
+let runs=[],lastRun=null,person={},mode='',task=0,start=0,tick,clicks=0,wrong=0,taskResults=[],actions=[],cart=null,draft={},current={},editing='',modal='',coupon=false,payment='',invoice='',paid=false,printed=false,cancelled=false;
+function show(id){
+  ['intro','ready','play','survey','result'].forEach(x=>$(x).classList.toggle('hidden',x!==id));
+  document.body.classList.toggle('playing',id==='play');
+  if(['ready','play','survey'].includes(id))window.addEventListener('beforeunload',warnLeaving);
+  else window.removeEventListener('beforeunload',warnLeaving);
+}
+function warnLeaving(e){e.preventDefault();e.returnValue=true}
+const CLOUD_URL='__CLOUD_URL__';
+const params=new URLSearchParams(location.search);
+const TEST_COHORT=params.has('test'), STATION=TEST_COHORT?'test':'formal', ADMIN=params.has('admin');
+const GROUP=modes.find(g=>g.toLowerCase()===(params.get('g')||'').toLowerCase())||'';
+const STORE='kiosk-shared-v1-'+STATION, TOKEN_KEY=STORE+'-pending-'+(GROUP||'auto');
+const QUEUE_PREFIX=STORE+'-upload-';
+let volatileToken='';
+let pending=false,storageOK=true;
+function loadState(){
+  try{const raw=localStorage.getItem(STORE), parsed=raw?JSON.parse(raw):{runs:[],counters:{}};
+  if(!Array.isArray(parsed.runs)||!parsed.counters||typeof parsed.counters!=='object')throw Error('invalid');
+  return parsed}catch(e){storageOK=false;return {runs:[],counters:{}}}
+}
+function storeState(s){
+  try{const encoded=JSON.stringify(s);localStorage.setItem(STORE,encoded);if(localStorage.getItem(STORE)!==encoded)throw Error('verify');return true}catch(e){storageOK=false;return false}
+}
+const initialState=loadState();runs=initialState.runs;
+if(storageOK){try{localStorage.setItem(STORE+'-check','1');localStorage.removeItem(STORE+'-check')}catch(e){storageOK=false}}
+function allocateToken(){
+ if(volatileToken)return volatileToken;
+ let tok;try{tok=sessionStorage.getItem(TOKEN_KEY)}catch(e){}
+ if(!tok){tok=crypto.randomUUID();try{sessionStorage.setItem(TOKEN_KEY,tok)}catch(e){}}
+ volatileToken=tok;
+ return tok;
+}
+function clearAssignmentToken(){volatileToken='';try{sessionStorage.removeItem(TOKEN_KEY)}catch(e){}}
+async function cloudPost(payload){
+ const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+   const res=await fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:controller.signal});
+   if(!res.ok)throw Error('HTTP '+res.status);
+   const data=await res.json();
+   if(data.ok!==true)throw Error(data.error||'upload');
+   return data;
+ }finally{clearTimeout(timeout)}
+}
+async function allocateId(){
+ const d=await cloudPost({action:'assign',station:STATION,token:allocateToken(),group:GROUP,host:$('host').value,gender:$('gender').value});
+ const prefix=(TEST_COHORT?'TEST-':'')+d.condition+'-';
+ if(!modes.includes(d.condition)||typeof d.id!=='string'||!d.id.startsWith(prefix)||!/^[1-9]\d*$/.test(d.id.slice(prefix.length)))throw Error('allocation');
+ return d;
+}
+// 主持人名單由試算表 experimenters 提供；同一台電腦會記住上次的選擇。
+const HOST_KEY=STORE+'-host';let hostsReady=false;
+async function loadHosts(){
+ if(CLOUD_URL.startsWith('__'))return;
+ try{
+  const res=await fetch(CLOUD_URL+'?action=config'),data=await res.json();if(!data.ok)throw Error(data.error);
+  const el=$('host'),keep=el.value||(()=>{try{return localStorage.getItem(HOST_KEY)}catch(e){}})();
+  el.replaceChildren(new Option(data.hosts.length?'請選擇':'（尚未設定名單）',''),...data.hosts.map(n=>new Option(n,n)));
+  if(data.hosts.includes(keep))el.value=keep;
+  hostsReady=true;
+ }catch(e){if(!hostsReady)$('host').options[0].textContent='名單載入失敗，請重新整理'}
+}
+$('host').addEventListener('change',()=>{try{localStorage.setItem(HOST_KEY,$('host').value)}catch(e){}});
+function home(){
+  if(storageOK){let s=loadState();if(storageOK)runs=s.runs}
+  document.querySelectorAll('.adminOnly').forEach(x=>x.classList.toggle('hidden',!ADMIN));
+  $('deviceNotice').classList.toggle('hidden',DEVICE==='電腦');
+  $('consent').checked=false;$('formError').textContent='';$('pid').value='';$('age').value='';$('gender').value='';$('familiar').value='';
+  $('testingBanner').classList.toggle('hidden',!TEST_COHORT);
+  $('storageStatus').textContent=(TEST_COHORT?'測試版':'正式版')+'｜完成問卷後自動上傳。'+(storageOK?'瀏覽器會保留備份，請勿使用無痕模式。':'本機儲存不可用，無法保留備份，請保持網頁開啟直到上傳成功。');
+  $('history').innerHTML=ADMIN&&runs.length?'<h3>本機已完成 '+runs.length+' 筆'+(TEST_COHORT?'試測':'正式資料')+'</h3><p>受試者代號：'+runs.map(r=>r.id).join('、')+'</p><button class="yellow" onclick="exportWorkbook()">匯出全部資料 Excel</button><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">'+runs.map(r=>'<button onclick="exportWorkbook(false,\''+r.id+'\')">'+r.id+' Excel</button>').join('')+'</div><details><summary>備用 CSV 格式</summary><button onclick="exportData(false)">匯出全部受試者資料 CSV</button> <button onclick="exportData(true)">匯出全部操作紀錄 CSV</button></details>':'';
+  $('startButton').disabled=false;show('intro');
+}
+async function submitDemog(e){
+  e.preventDefault();if(pending)return;const age=Number($('age').value);let error='';
+  if(CLOUD_URL.startsWith('__'))error='尚未設定雲端';else if(!hostsReady){error='實驗主持人名單尚未載入，請確認網路後再按一次開始。';loadHosts()}else if($('host').options.length>1&&!$('host').value)error='請選擇實驗主持人。';else if(!Number.isInteger(age)||age<20||age>39)error='請填寫 20–39 歲的整數年齡。';else if(!$('gender').value)error='請選擇性別（可選不願回答）。';else if(!$('familiar').value)error='請選擇自助點餐機熟悉度。';else if(!$('consent').checked)error='請確認是否同意參與。';
+  $('formError').textContent=error;if(error){$('formError').scrollIntoView({block:'nearest'});return}
+  pending=true;$('startButton').disabled=true;$('startButton').textContent='正在分配編號…';
+  try{const {id,condition}=await allocateId();mode=condition;$('pid').value=id;
+    person={id,host:$('host').value,station:STATION,age,gender:$('gender').value,familiarity:$('familiar').value,condition:mode,device:DEVICE,assignment:GROUP?'manual-server':'auto-server',started:new Date().toISOString()};
+    task=0;taskResults=[];actions=[];ready();
+  }catch(err){$('formError').textContent='無法取得跨裝置編號，請確認網路後再按開始；同一筆請求不會重複分配。'}
+  finally{pending=false;$('startButton').disabled=false;$('startButton').textContent='開始實驗'}
+}
+function saveCompleted(r){
+  lastRun=r;
+  const s=loadState();
+  if(storageOK && !s.runs.some(x=>x.id===r.id)){
+    s.runs.push(r);
+    if(storeState(s)){runs=s.runs;return true}
+  }
+  if(!runs.some(x=>x.id===r.id))runs.push(r);
+  return false;
+}
+function ready(){$('readyContent').innerHTML='<span class="small">受試者編號：'+person.id+'　｜　任務 '+(task+1)+' / 5</span><h2>'+tasks[task].split('：')[0]+'</h2><div class="task">'+tasks[task]+'</div><p>看完說明後，按開始，計時將立即啟動。</p>';show('ready')}
+function defaultCustom(){return Object.fromEntries(Object.entries(model).map(([k,v])=>[k,v.def]))}
+/* ---------- 點餐機畫面：依 Lee et al. (2025) 3.3 節與 Fig. 4–9 重建，品牌與圖片皆為中性自製 ---------- */
+const COUPON_OFF=20, SHEETS={m:'mains',s:'sides',d:'drinks'};
+let category=0,filter='全部',dineIn='內用',stage='',changed=false,toastTimer=0,exitTimer=0;
+const pic=p=>{const i=Number(p.slice(1));return '<span class="pic" aria-hidden="true" style="background-image:url(assets/'+SHEETS[p[0]]+'.webp);background-position:'+(i%4)/3*100+'% '+Math.floor(i/4)/2*100+'%"></span>'};
+const LEG='脆皮雞腿',LEGS=['原味雞腿','辣味雞腿'];
+const find=(list,name)=>list.find(x=>x[0]===(LEGS.includes(name)?LEG:name));
+const customPrice=c=>Object.keys(model).reduce((s,k)=>s+(c[k]>model[k].def?model[k].price||0:0),0);
+const mealPrice=(burger,sides,drink)=>find(MAINS,burger)[1]+sides.reduce((s,x)=>s+find(SIDES,x)[1],0)+(drink?find(DRINKS,drink)[1]:0);
+const total=()=>cart?(mealPrice(cart.burger,[cart.side,cart.extra],cart.drink)+customPrice(current))*cart.qty-(coupon?COUPON_OFF:0):0;
+const ICONS={
+ scanner:'<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="8" y="8" width="104" height="104" rx="16" fill="#20303a" stroke="#6f7f88" stroke-width="3"/><path d="M34 50V34h16M70 34h16v16M86 70v16H70M50 86H34V70" fill="none" stroke="#dfe9ee" stroke-width="5"/><circle cx="60" cy="60" r="9" fill="#0a1014" stroke="#8fb4c4" stroke-width="3"/></svg>',
+ reader:'<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="28" y="3" width="64" height="114" rx="10" fill="#17181a" stroke="#8a8c90" stroke-width="3"/><rect x="36" y="12" width="48" height="38" rx="4" fill="#dfe6ea"/><path d="M52 24q7 7 0 14M59 20q11 11 0 22M66 16q15 15 0 30" fill="none" stroke="#33505f" stroke-width="3"/><g fill="#e8e8e8"><rect x="37" y="58" width="12" height="8" rx="2"/><rect x="54" y="58" width="12" height="8" rx="2"/><rect x="71" y="58" width="12" height="8" rx="2"/><rect x="37" y="71" width="12" height="8" rx="2"/><rect x="54" y="71" width="12" height="8" rx="2"/><rect x="71" y="71" width="12" height="8" rx="2"/><rect x="37" y="84" width="12" height="8" rx="2"/><rect x="54" y="84" width="12" height="8" rx="2"/><rect x="71" y="84" width="12" height="8" rx="2"/></g><rect x="37" y="98" width="12" height="9" rx="2" fill="#d33"/><rect x="54" y="98" width="12" height="9" rx="2" fill="#eec02f"/><rect x="71" y="98" width="12" height="9" rx="2" fill="#35a35a"/></svg>',
+ printer:'<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="8" y="10" width="104" height="100" rx="8" fill="#17181a" stroke="#8a8c90" stroke-width="3"/><circle cx="92" cy="24" r="4" fill="#3fd17a"/><rect x="22" y="38" width="76" height="8" rx="3" fill="#000" stroke="#777" stroke-width="2"/><path d="M32 43h56v42l-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5z" fill="#fff"/><path d="M41 54h38M41 62h38M41 70h24" stroke="#999" stroke-width="3"/></svg>',
+ phone:'<svg viewBox="0 0 120 200" aria-label="手機上的模擬優惠券 QR 碼" role="img"><rect x="6" y="4" width="108" height="192" rx="16" fill="#22252a"/><rect x="13" y="16" width="94" height="168" rx="6" fill="#fff"/><text x="60" y="38" text-anchor="middle" font-size="13" font-weight="700">電子優惠券</text><path d="M26 52h22v22H26zM72 52h22v22H72zM26 98h22v22H26z" fill="none" stroke="#111" stroke-width="6"/><path d="M33 59h8v8h-8zM79 59h8v8h-8zM33 105h8v8h-8zM56 50h8v8h-8zM56 66h8v14h-8zM26 82h14v8H26zM48 84h10v8H48zM66 82h8v14h-8zM82 80h14v8H82zM56 100h8v22h-8zM72 104h10v8H72zM88 96h8v14h-8zM72 118h24v5H72z" fill="#111"/><text x="60" y="150" text-anchor="middle" font-size="12">折抵 $20</text><text x="60" y="170" text-anchor="middle" font-size="10" fill="#666">模擬用</text></svg>',
+ card:'<svg viewBox="0 0 160 110" aria-hidden="true"><rect x="4" y="6" width="152" height="98" rx="12" fill="#2d6796"/><rect x="18" y="34" width="26" height="20" rx="4" fill="#eccb6c"/><path d="M118 28q9 9 0 18M126 23q14 14 0 28" fill="none" stroke="#fff" stroke-width="4"/><path d="M18 74h30M56 74h30M94 74h30" stroke="#fff" stroke-width="6"/><path d="M18 90h56" stroke="#bcd5e8" stroke-width="4"/></svg>',
+ m0:'<svg viewBox="0 0 38 32"><rect x="2" y="5" width="34" height="22" rx="4" fill="#2d6796"/><path d="M2 12h34" stroke="#17354f" stroke-width="5"/></svg>',
+ m1:'<svg viewBox="0 0 38 32"><rect x="2" y="7" width="34" height="19" rx="2" fill="#5e9b6b"/><circle cx="19" cy="16.500" r="5.500" fill="#dff0e2"/></svg>',
+ m2:'<svg viewBox="0 0 38 32"><rect x="11" y="1" width="17" height="30" rx="4" fill="#33363b"/><rect x="13.500" y="5" width="12" height="20" fill="#dfe9ee"/></svg>',
+ m3:'<svg viewBox="0 0 38 32"><path d="M9 2h20v28l-4-3-3 3-3-3-3 3-3-3-4 3z" fill="#fff" stroke="#555" stroke-width="2"/><path d="M13 9h12M13 14h12M13 19h7" stroke="#777" stroke-width="2"/></svg>',
+ m4:'<svg viewBox="0 0 38 32"><rect x="11" y="1" width="17" height="30" rx="4" fill="#33363b"/><rect x="13.500" y="5" width="12" height="20" fill="#fff"/><path d="M15 10v10M18 10v10M20 10v10M23 10v10" stroke="#222" stroke-width="1.500"/></svg>',
+ m5:'<svg viewBox="0 0 38 32"><path d="M6 30V6l14-4v28M20 12h12v18M3 30h32" fill="#e5e5e5" stroke="#555" stroke-width="2"/><path d="M11 10h4M11 16h4M11 22h4M25 18h3M25 24h3" stroke="#555" stroke-width="2"/></svg>'
+};
+const DEVICES={scanner:'掃描器',reader:'刷卡機',printer:'發票機'};
+
+function startTask(){
+ $('finishTaskButton').textContent=task===4?'完成操作，前往問卷':'送出本項任務，前往下一項';
+ clicks=0;wrong=0;editing='';modal='';draft={};coupon=task>=4;payment='';invoice='';paid=false;printed=false;cancelled=false;
+ category=0;filter='全部';stage='';changed=false;
+ current=defaultCustom();cart=task===0?null:{...(task===1?target1:target2)};
+ if(task>=3)Object.keys(model).forEach(k=>current[k]=model[k].goal);
+ const [name,text]=tasks[task].split('：');
+ $('taskNum').textContent='任務 '+(task+1)+' / 5';$('taskText').innerHTML='<b>'+name+'</b><br>'+text;
+ $('progress').innerHTML=tasks.map((_,i)=>'<i class="'+(i<=task?'done':'')+'"></i>').join('');
+ $('toast').classList.add('hidden');clearPanel();renderBase();show('play');scrollTo(0,0);
+ start=performance.now();$('clock').textContent='0.0 秒';clearInterval(tick);tick=setInterval(()=>$('clock').textContent=((performance.now()-start)/1000).toFixed(1)+' 秒',100);
+}
+function log(action,value='',err=false){clicks++;if(err)wrong++;actions.push({task:task+1,seconds:((performance.now()-start)/1000).toFixed(3),action,value:String(value),wrong:err?1:0})}
+function toast(text){$('toast').textContent=text;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),2800)}
+// 目前任務用不到的功能：記為偏離並提示，但不改變訂單，避免狀態跑掉。
+function offTask(action,value=''){log(action,value,true);toast('目前的任務不需要這項操作，請再看一次任務說明。')}
+
+/* 面板：A 為整頁切換（新頁由右滑入、原頁向左滑出），B 為視窗疊加（背景變暗、視窗由右滑入）。 */
+function clearPanel(){
+ clearTimeout(exitTimer);modal='';stage='';
+ $('base').classList.remove('hidden','outL','inL');
+ for(const id of ['fullEditor','overlay']){$(id).classList.add('hidden');$(id).innerHTML=''}
+ renderHardware();
+}
+function panel(html){
+ const ov=mode[0]==='B',host=$(ov?'overlay':'fullEditor'),opening=host.classList.contains('hidden');
+ const buttons=()=>[...host.querySelectorAll('button')],focus=buttons().indexOf(document.activeElement),top=host.querySelector('.sheetBody')?.scrollTop||0;
+ host.innerHTML=ov?'<div class="window'+(opening?' inR':'')+'"><button class="x" aria-label="關閉視窗" onclick="closePanel()">×</button>'+html+'</div>':BANNER+'<div style="flex:1;min-height:0">'+html+'</div>';
+ host.classList.toggle('dim',ov&&opening);host.classList.toggle('inR',!ov&&opening);
+ if(opening){host.classList.remove('hidden');if(!ov){$('base').classList.add('outL');exitTimer=setTimeout(()=>$('base').classList.add('hidden'),300)}}
+ else{host.querySelector('.sheetBody').scrollTop=top;if(focus>=0)buttons()[focus]?.focus({preventScroll:true})}
+ renderHardware();
+}
+function closePanel(){log('close_panel',modal);backHome()}
+function backHome(){clearPanel();renderBase();if(mode[0]==='A')$('base').classList.add('inL')}
+const sheet=(head,body,foot)=>'<div class="sheet">'+(head?'<div class="sheetHead">'+head+'</div>':'')+'<div class="sheetBody">'+body+'</div><div class="sheetFoot">'+foot+'</div></div>';
+const back=(text='回上一頁')=>'<button onclick="closePanel()">'+text+'</button>';
+
+const BANNER='<div class="banner"><b>濃厚起司牛肉堡</b><span>人氣主餐，現點現做</span></div>';
+function changes(keys){return keys.filter(k=>current[k]!==model[k].def).map(k=>model[k].name+(k==='utensils'?'':current[k]===0?' 不加':current[k]>model[k].def?' 加量':' 標準')).join('、')}
+function goodsHTML(){
+ if(category===0)return '<div class="pills">'+['全部','牛肉','雞肉','魚肉'].map(f=>'<button class="pill '+(f===filter?'on':'')+'" onclick="setFilter(\''+f+'\')">'+f+'</button>').join('')+'</div><div class="grid">'+MAINS.map((x,i)=>filter==='全部'||x[3]===filter?'<div class="good">'+pic(x[2])+'<b>'+x[0]+'</b><small>套餐 $'+x[1]+'</small><div><button aria-label="'+x[0]+' 單點" onclick="offTask(\'choose_single\',\''+x[0]+'\')">單點</button><button aria-label="'+x[0]+' 套餐" onclick="meal('+i+')">套餐</button></div></div>':'').join('')+'</div>';
+ return '<div class="grid">'+CATS[category][2].map(x=>'<div class="good">'+pic(x[2])+'<b>'+x[0]+'</b><small>$'+x[1]+'</small><div><button aria-label="'+x[0]+' 單點" onclick="offTask(\'choose_single\',\''+x[0]+'\')">單點</button></div></div>').join('')+'</div>';
+}
+function homeHTML(){
+ let lines='<p class="empty">您沒有選擇任何商品</p>',head='<b>我的訂單</b>';
+ if(cart){
+  head+='<button class="cancel" onclick="cancelCart()">取消餐點</button>';
+  const extra=[changes(Object.keys(model).filter(k=>k!=='ice')),coupon?'已套用電子優惠券 −$'+COUPON_OFF:''].filter(Boolean).join('｜');
+  lines='<div class="line">'+pic(find(MAINS,cart.burger)[2])+'<div><b>'+cart.burger+'-套餐</b>'+(cart.qty>1?' ×'+cart.qty:'')+'<small>'+extra+'</small></div><button onclick="openEdit(\'burger\')">客製化漢堡</button></div>'+
+   '<div class="line">'+pic(find(DRINKS,cart.drink)[2])+'<div>'+cart.drink+'<small>'+['去冰','正常冰','多冰'][current.ice]+'</small></div><button onclick="openEdit(\'drink\')">客製化飲料</button></div>'+
+   '<div class="line">'+pic(find(SIDES,cart.side)[2])+'<div>'+cart.side+'、'+cart.extra+'</div></div>';
+ }
+ return BANNER+'<div class="topbar"><strong>自助點餐</strong>'+['內用','外帶'].map(x=>'<button class="pill '+(x===dineIn?'on':'')+'" onclick="setDine(\''+x+'\')">'+x+'</button>').join('')+'</div>'+
+  '<div class="shop"><nav class="cats" aria-label="餐點分類">'+CATS.map((c,i)=>'<button class="'+(i===category?'on':'')+'" onclick="setCategory('+i+')">'+(c[1]?pic(c[1]):'<span style="width:30px;flex:0 0 30px;text-align:center">'+ICONS.m4+'</span>')+c[0]+'</button>').join('')+'</nav><div class="goods">'+goodsHTML()+'</div></div>'+
+  '<div class="order"><div class="orderHead">'+head+'</div><div class="sum">總金額 <b>'+(cart?'$'+total():'—')+'</b></div><div>'+lines+'</div>'+
+  (paid?(printed?'<button class="done" disabled>已付款</button>':'<button class="done yellow" onclick="showPaid()">列印發票</button>'):'<button class="done yellow" onclick="checkout()" '+(cart?'':'disabled')+'>訂單完成</button>')+'</div>';
+}
+function renderBase(){const top=['.goods','.cats'].map(s=>$('base').querySelector(s)?.scrollTop||0);$('base').innerHTML=homeHTML();['.goods','.cats'].forEach((s,i)=>$('base').querySelector(s).scrollTop=top[i])}
+function setCategory(i){if(CATS[i][0]==='電子優惠券')return openCoupon();log('open_category',CATS[i][0]);category=i;renderBase();$('base').querySelector('.goods').scrollTop=0}
+function setFilter(f){log('filter',f);filter=f;renderBase();$('base').querySelector('.goods').scrollTop=0}
+function setDine(x){log('dine_option',x);dineIn=x;renderBase()}
+
+/* 任務一、二：選套餐 */
+const goalMeal=()=>task===0?target1:target2;
+function meal(i){
+ const v=MAINS[i][0];if(task>1)return offTask('choose_burger',v);
+ log('choose_burger',v,v!==goalMeal().burger);
+ if(cart&&task===1&&!cancelled){wrong++;actions.push({task:task+1,seconds:((performance.now()-start)/1000).toFixed(3),action:'replace_without_cancel',value:'existing cart',wrong:1})}
+ draft={burger:v,sides:[],drink:'',qty:1,tab:'side'};modal='meal';mealPanel();
+}
+const sidesReady=()=>draft.sides.length===2&&!draft.sides.includes(LEG);
+function mealPanel(){
+ const side=draft.tab==='side',full=draft.sides.length===2,picked=x=>x===LEG?draft.sides.some(s=>s===LEG||LEGS.includes(s)):draft.sides.includes(x);
+ const hint=side?(draft.sides.includes(LEG)?'請選擇雞腿辣度':full?'已選 2 項，再點一次可取消':'請選擇 2 項配餐（'+draft.sides.length+'/2）'):'請選擇 1 項飲料';
+ const cards=(side?SIDES:DRINKS).map((x,i)=>{
+  const on=side?picked(x[0]):draft.drink===x[0];
+  return '<div><button class="pick '+(on?'on':'')+'" aria-pressed="'+on+'" onclick="'+(side?'chooseSide':'chooseDrink')+'('+i+')" '+(side&&full&&!on?'disabled':'')+'>'+pic(x[2])+x[0]+(x[1]?'<small>+$'+x[1]+'</small>':'')+'</button>'+
+   (side&&on&&x[0]===LEG?'<div class="flavor">'+['不辣','辣'].map((t,j)=>'<button class="'+(draft.sides.includes(LEGS[j])?'on':'')+'" onclick="chooseFlavor('+j+')">'+t+'</button>').join('')+'</div>':'')+'</div>'}).join('');
+ const m=find(MAINS,draft.burger);
+ panel(sheet(pic(m[2])+'<div><h2>'+draft.burger+'-套餐<span class="price">$'+mealPrice(draft.burger,draft.sides,draft.drink)*draft.qty+'</span></h2><div class="step" style="margin-top:8px"><button aria-label="減少份數" onclick="setQty(-1)" '+(draft.qty===1?'disabled':'')+'>−</button><b>'+draft.qty+'</b><button class="yellow" aria-label="增加份數" onclick="setQty(1)" '+(draft.qty===9?'disabled':'')+'>＋</button></div></div>',
+  '<div class="pills">'+[['side','配餐',sidesReady()],['drink','飲料',!!draft.drink]].map(t=>'<button class="pill '+(draft.tab===t[0]?'on':'')+'" onclick="setTab(\''+t[0]+'\')">'+t[1]+(t[2]?' ✓':'')+'</button>').join('')+'<span class="hint">'+hint+'</span></div><div class="picks">'+cards+'</div>',
+  back()+'<button class="yellow" onclick="addCart()" '+(sidesReady()&&draft.drink?'':'disabled')+'>加入訂單</button>'));
+}
+function setTab(t){log('meal_tab',t);draft.tab=t;mealPanel()}
+function setQty(d){log('quantity',draft.qty+d,d>0);draft.qty+=d;mealPanel()}
+// 配餐選齊後自動帶到飲料，減少一次切換（原文 4.5.2 受試者建議）。
+function sidesChanged(){if(sidesReady()&&!draft.drink)draft.tab='drink';mealPanel()}
+function chooseSide(i){
+ const v=SIDES[i][0],goal=[goalMeal().side,goalMeal().extra],has=draft.sides.findIndex(s=>find(SIDES,s)[0]===v);
+ const wanted=v===LEG?goal.some(g=>LEGS.includes(g)):goal.includes(v);
+ if(has>=0){log('remove_side',v,wanted);draft.sides.splice(has,1);return mealPanel()}
+ log('choose_side',v,!wanted);draft.sides.push(v);sidesChanged();
+}
+function chooseFlavor(j){const v=LEGS[j];log('choose_flavor',v,![goalMeal().side,goalMeal().extra].includes(v));draft.sides=draft.sides.map(s=>find(SIDES,s)[0]===LEG?v:s);sidesChanged()}
+function chooseDrink(i){const v=DRINKS[i][0];log('choose_drink',v,v!==goalMeal().drink);draft.drink=v;mealPanel()}
+function addCart(){
+ log('add_to_cart');let [side,extra]=draft.sides;const g=goalMeal();
+ // 兩項配餐不分先後，對齊目標順序後再比對。
+ if(extra===g.side||side===g.extra)[side,extra]=[extra,side];
+ cart={burger:draft.burger,side,extra,drink:draft.drink,qty:draft.qty};backHome();
+}
+function cancelCart(){if(task!==1)return offTask('cancel_cart');log('cancel_cart');cart=null;cancelled=true;renderBase()}
+
+/* 任務三：客製化。a 為加減按鈕，b 為文字按鈕。 */
+function openEdit(type){if(task!==2)return offTask('open_customize',type);log('open_customize',type);editing=type;draft={...current};modal='edit';editPanel()}
+function optionHTML(k,buttonType,values){
+ const v=model[k],n=values[k];let ctrl;
+ if(buttonType==='a')ctrl='<div class="step"><button aria-label="減少'+v.name+'" onclick="adjust(\''+k+'\',-1)" '+(n===v.min?'disabled':'')+'>−</button><b>'+n+'</b><button class="yellow" aria-label="增加'+v.name+'" onclick="adjust(\''+k+'\',1)" '+(n===v.max?'disabled':'')+'>＋</button>'+(n>v.def&&v.price?'<span>+$'+v.price+'</span>':'')+'</div>';
+ else{const labels=k==='utensils'?['不需要','需要']:k==='ice'?['去冰','正常冰','多冰']:['不加','預設','加量'+(v.price?'+$'+v.price:'')];
+  ctrl='<div class="trio">'+labels.map((t,i)=>'<button class="'+(n===i?'on':'')+'" aria-pressed="'+(n===i)+'" onclick="custom(\''+k+'\','+i+')" '+(i<v.min||i>v.max?'disabled':'')+'>'+t+'</button>').join('')+'</div>'}
+ return '<div class="opt"><b>'+v.name+'</b>'+ctrl+'</div>';
+}
+function editHTML(type,buttonType,values,meal,ready){
+ const x=type==='burger'?find(MAINS,meal.burger):find(DRINKS,meal.drink),opt=k=>optionHTML(k,buttonType,values);
+ const price=type==='burger'?'<span class="price">$'+(mealPrice(meal.burger,[meal.side,meal.extra],meal.drink)+customPrice(values))+'</span>':'';
+ return sheet(pic(x[2])+'<div><h2>'+x[0]+(type==='burger'?'-套餐':'')+price+'</h2><p class="hint">'+(type==='burger'?'客製化漢堡':'客製化飲料')+'</p></div>',
+  '<p class="sec">產品客製：</p>'+(type==='burger'?['bbq','sauce','tomato','lettuce','bacon','chicken'].map(opt).join('')+'<p class="sec">特殊需求：</p>'+opt('utensils'):opt('ice')),
+  back()+'<button class="yellow" onclick="saveEdit()" '+(ready?'':'disabled')+'>客製完成</button>');
+}
+function editPanel(){panel(editHTML(editing,mode[1],draft,cart,Object.keys(model).some(k=>draft[k]!==current[k])))}
+function adjust(k,d){const n=draft[k]+d;if(n>=model[k].min&&n<=model[k].max)custom(k,n)}
+function custom(k,n){log('customize_'+k,n,Math.abs(n-model[k].goal)>Math.abs(draft[k]-model[k].goal));draft[k]=n;editPanel()}
+function saveEdit(){log('confirm_customize',editing);current={...draft};backHome()}
+
+/* 機台硬體：掃碼、刷卡、列印時出現在螢幕下方，提示圖與實際硬體用同一張圖。 */
+function renderHardware(){
+ const need={coupon:'scanner',card:'reader',print:'printer'}[stage],h=$('hardware');h.classList.toggle('hidden',!need);
+ h.innerHTML=need?Object.keys(DEVICES).map((d,i)=>(d===need?'<i style="left:'+(i*2+1)/6*100+'%"></i>':'')+'<button onclick="device(\''+d+'\')">'+ICONS[d]+DEVICES[d]+'</button>').join(''):'';
+}
+function device(d){
+ if(stage==='coupon'&&d==='scanner')return scanCoupon();
+ if(stage==='card'&&d==='reader')return pay();
+ if(stage==='print'&&d==='printer')return printInvoice();
+ log('wrong_device',d,true);toast('這是'+DEVICES[d]+'，請點選箭頭指的'+DEVICES[{coupon:'scanner',card:'reader',print:'printer'}[stage]]+'。');
+}
+const ask=(art,text,small='')=>'<div class="ask"><div class="askArt">'+art+'</div><div>'+text+'</div>'+(small?'<span class="small">'+small+'</span>':'')+'</div>';
+
+/* 任務四：電子優惠券 */
+function openCoupon(){if(task!==3||coupon)return offTask('open_coupon');log('open_coupon');modal='coupon';stage='coupon';panel(sheet('<h2>電子優惠券兌換</h2>',ask(ICONS.phone+ICONS.scanner,'請將手機 QR 碼對準下方掃描器','用滑鼠點選下方的掃描器，模擬掃描手機 QR 碼'),back()+'<span></span>'))}
+function scanCoupon(){log('scan_demo_coupon');coupon=true;stage='';panel(sheet('<h2>電子優惠券兌換</h2>',ask('','✓ 兌換成功，已折抵 $'+COUPON_OFF),'<span></span><button class="yellow" onclick="closePanel()">返回訂單</button>'))}
+
+/* 任務五：結帳與發票 */
+function checkout(){
+ // 訊息不分對錯，避免透露作答是否正確。
+ if(task!==4){log('checkout','',errors().length>0);return toast('這項任務不需要結帳。操作完成後，請按任務說明旁的「送出本項任務」。')}
+ log('checkout');modal='checkout';checkoutPanel();
+}
+function billHTML(){
+ const rows=[[cart.burger+'-套餐<br><small>'+cart.side+'、'+cart.extra+'、'+cart.drink+'（'+['去冰','正常冰','多冰'][current.ice]+'）</small>',mealPrice(cart.burger,[cart.side,cart.extra],cart.drink)],...Object.keys(model).filter(k=>current[k]>model[k].def&&model[k].price).map(k=>[model[k].name+' 加量',model[k].price])];
+ return rows.map(r=>'<div class="bill"><span>'+r[0]+'</span><span>$'+r[1]+'</span></div>').join('')+'<div class="bill"><span>電子優惠券</span><span>−$'+COUPON_OFF+'</span></div><div class="bill total"><span>總金額</span><span>$'+total()+'</span></div>';
+}
+const PAYS=['信用卡','現金','行動支付'],INVOICES=['個人發票','手機載具','公司統編'];
+function checkoutPanel(){
+ const group=(list,value,fn,o)=>'<div class="methods">'+list.map((v,i)=>'<button class="'+(value===v?'on':'')+'" aria-pressed="'+(value===v)+'" onclick="'+fn+'('+i+')">'+ICONS['m'+(i+o)]+v+'</button>').join('')+'</div>';
+ panel(sheet('<h2>確認訂單與結帳</h2>',billHTML()+'<p class="sec" style="margin-top:14px">付款方式：</p>'+group(PAYS,payment,'selectPay',0)+'<p class="sec">發票類型：</p>'+group(INVOICES,invoice,'selectInvoice',3)+'<p class="small">模擬操作，不會收集付款資訊，也不會扣款。</p>',
+  back()+'<button class="yellow" onclick="confirmOrder()" '+(payment&&invoice?'':'disabled')+'>確認付款</button>'));
+}
+function selectPay(i){payment=PAYS[i];log('payment',payment,i!==0);checkoutPanel()}
+function selectInvoice(i){invoice=INVOICES[i];log('invoice',invoice,i!==0);checkoutPanel()}
+function confirmOrder(){
+ log('confirm_order');
+ if(payment==='現金')return panel(sheet('<h2>現金付款</h2>',ask('','請至櫃台付款 $'+total()),'<button onclick="backToCheckout()">回上一頁</button><button class="yellow" onclick="pay()">模擬付款完成</button>'));
+ stage='card';const card=payment==='信用卡';
+ panel(sheet('<h2>'+payment+'付款　$'+total()+'</h2>',ask((card?ICONS.card:'')+ICONS.reader,'請將'+(card?'信用卡':'手機')+'靠近下方刷卡機感應','用滑鼠點選下方的刷卡機，模擬感應付款'),'<button onclick="backToCheckout()">回上一頁</button><span></span>'));
+}
+function backToCheckout(){log('back_to_checkout');stage='';checkoutPanel()}
+function pay(){log('simulate_payment',payment);paid=true;paidPanel()}
+function showPaid(){log('open_invoice');modal='checkout';paidPanel()}
+function paidPanel(){stage='print';panel(sheet('<h2>付款完成</h2>',ask(ICONS.printer,'請列印'+invoice,'點選下方按鈕或發票機列印'),back('返回首頁')+'<button class="yellow" onclick="printInvoice()">列印發票</button>'))}
+function printInvoice(){
+ log('simulate_print');printed=true;stage='';const row=(a,b)=>'<div class="invoice-row"><span>'+a+'</span><span>'+b+'</span></div>';
+ panel(sheet('<h2>發票列印完成</h2>','<div class="printer"><div class="printer-head">發票機<div class="printer-slot"></div></div><div class="paper-feed"><article class="invoice-paper"><div class="invoice-title">模擬電子發票</div><div class="invoice-subtitle">研究用</div><div class="invoice-dash"></div>'+row(cart.burger+'-套餐','1')+row(cart.side,'1')+row(cart.extra,'1')+row(cart.drink,'1')+'<div class="invoice-dash"></div>'+row('總金額','$'+total())+row('付款方式',payment)+row('發票類型',invoice)+'<p class="invoice-disclaimer">模擬示意，非正式發票，不可兌獎或報帳</p></article></div></div>',
+  '<span></span><button class="yellow" onclick="closePanel()">返回首頁</button>'));
+}
+function errors(){
+ if(task<2){const tg=goalMeal(),names={burger:'主餐',side:'配餐一',extra:'配餐二',drink:'飲料',qty:'份數'};const err=Object.keys(tg).filter(k=>cart?.[k]!==tg[k]).map(k=>names[k]);if(task===1&&!cancelled)err.push('未取消原套餐');return err}
+ if(task===2)return Object.keys(model).filter(k=>current[k]!==model[k].goal).map(k=>model[k].name);
+ if(task===3)return coupon?[]:['未兌換'];
+ return [payment!=='信用卡'?'付款方式':'',invoice!=='個人發票'?'發票類型':'',!paid?'未付款':'',!printed?'未列印':''].filter(Boolean);
+}
+function finishTask(){clearInterval(tick);const seconds=(performance.now()-start)/1000,err=errors();taskResults.push({task:task+1,seconds,clicks,wrong,errors:err.length,correct:err.length===0,missing:err.join(';')});task++;if(task<5)ready();else questionnaire()}
+function abandon(){if(confirm('確定退出？本次操作不會保留。')){clearInterval(tick);clearAssignmentToken();home()}}
+const scaleRow=(name,min,max,low,high)=>'<div class="scale">'+Array.from({length:max-min+1},(_,j)=>'<label><input type="radio" name="'+name+'" value="'+(j+min)+'" required>'+(j+min)+'</label>').join('')+'</div><div class="ends"><span>'+low+'</span><span>'+high+'</span></div>';
+function scales(id,prefix,qs,min,max,low='非常不同意',high='非常同意'){$(id).innerHTML=qs.map((q,i)=>'<div class="question"><b>'+(i+1)+'. '+q+'</b>'+scaleRow(prefix+i,min,max,low,high)+'</div>').join('')}
+let prefOrder=[];
+function preferenceUI(){
+ // 每人隨機排列四種介面，避免順序影響評分；題目名稱仍對應原介面，資料欄位不變。
+ prefOrder=[0,1,2,3];for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[prefOrder[i],prefOrder[j]]=[prefOrder[j],prefOrder[i]]}
+ // 四張縮圖用同一份狀態與同一套版面產生，只差呈現方式與按鈕型態。
+ const values=defaultCustom();cart={...target2};current=values;coupon=false;paid=false;category=0;filter='全部';dineIn='內用';
+ const home=homeHTML();
+ $('prefDesigns').innerHTML='<div class="prefGrid">'+prefOrder.map((i,n)=>{
+  const m=modes[i];
+  const edit=editHTML('burger',m[1],values,target2,false);
+  const view=m[0]==='A'?'<div class="screen">'+BANNER+'<div style="flex:1;min-height:0">'+edit+'</div></div>':'<div class="screen">'+home+'</div><div class="overlay"><div class="window"><button class="x">×</button>'+edit+'</div></div>';
+  return '<div class="prefCard"><b>介面 '+(n+1)+'</b><p class="small">'+(m[0]==='A'?'客製化時切換到新頁面':'客製化時在原畫面上開啟視窗')+'，'+(m[1]==='a'?'用加減按鈕調整':'用文字按鈕選擇')+'</p><div class="mini" inert aria-hidden="true">'+view+'</div>'+scaleRow('pref'+i,1,7,'非常不喜歡','非常喜歡')+'</div>'}).join('')+'</div>';
+}
+function questionnaire(){preferenceUI();scales('susQuestions','sus',sus,1,5);scales('npsQuestions','nps',['你有多大意願推薦這個系統給他人？（0 完全不可能，10 非常可能）'],0,10,'完全不可能','非常可能');scales('subjectQuestions','sub',sub,1,7);$('interviewQuestions').innerHTML=interview.map((q,i)=>'<label class="field"><span>'+q+'</span><textarea maxlength="1000" name="iv'+i+'" rows="2"></textarea></label>').join('');show('survey')}
+function susScore(a){return a.reduce((s,v,i)=>s+(i%2===0?v-1:5-v),0)*2.5}
+function submitSurvey(e){e.preventDefault();const f=new FormData(e.target),s=sus.map((_,i)=>Number(f.get('sus'+i))),subScores=sub.map((_,i)=>Number(f.get('sub'+i))),nps=Number(f.get('nps0'));record(s,nps,subScores,interview.map((_,i)=>f.get('iv'+i)||''),modes.map((_,i)=>Number(f.get('pref'+i))))}
+function record(s,nps,subScores,iv,prefs){const r={...person,ended:new Date().toISOString(),tasks:taskResults.map(x=>({...x})),total_seconds:taskResults.reduce((a,t)=>a+t.seconds,0),total_clicks:taskResults.reduce((a,t)=>a+t.clicks,0),total_wrong:taskResults.reduce((a,t)=>a+t.wrong,0),total_errors:taskResults.reduce((a,t)=>a+t.errors,0),completed_correctly:taskResults.filter(t=>t.correct).length,sus:susScore(s),sus_items:s,nps,subject_total:subScores.reduce((a,v)=>a+v,0),subject_items:subScores,interview:iv,preferences:prefs,pref_order:prefOrder.map(i=>modes[i]).join('>'),actions:actions.map(x=>({...x}))};saveCompleted(r);
+ const payload=enqueue(r,volatileToken);
+ clearAssignmentToken();
+ // 成績只給研究者看，避免受試者覺得被評分或轉告後面的人。
+ $('results').innerHTML=!ADMIN?'<p>謝謝您的參與！您的匿名編號是 <b>'+r.id+'</b>。</p>':'<p>匿名編號 '+r.id+'｜介面 '+r.condition+'</p><div class="stats"><div class="stat"><small>任務所需總時間</small><b>'+r.total_seconds.toFixed(1)+' s</b></div><div class="stat"><small>正確任務</small><b>'+r.completed_correctly+'/5</b></div><div class="stat"><small>SUS</small><b>'+r.sus+'</b></div></div><table class="table"><tr><th>任務</th><th>秒數</th><th>點擊</th><th>錯誤點擊</th><th>未符合</th></tr>'+r.tasks.map(t=>'<tr><td>'+t.task+'</td><td>'+t.seconds.toFixed(1)+'</td><td>'+t.clicks+'</td><td>'+t.wrong+'</td><td>'+t.errors+'</td></tr>').join('')+'</table><p>NPS 推薦意願 '+r.nps+' / 10；改編主觀量表 '+r.subject_total+' / 70。</p>';show('result');uploadStatus(payload,'sending');upload(payload)
+}
+function quote(v){let s=String(v??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+function exportRows(logs,records){let headers,rows;if(logs){headers=['受試者編號','介面組別','裝置','任務','任務內秒數','操作','數值','自動判定偏離'];rows=records.flatMap(r=>r.actions.map(a=>[r.id,r.condition,r.device,a.task,a.seconds,a.action,a.value,a.wrong]))}else{headers=['受試者編號','年齡','性別','熟悉度','介面組別','分組方式','實驗主持人','裝置','開始時間','完成時間','任務總秒數','總點擊次數','自動判定偏離總數','未符合項目總數','正確完成任務數',...tasks.flatMap((_,i)=>['任務'+(i+1)+'_秒數','任務'+(i+1)+'_點擊數','任務'+(i+1)+'_偏離次數','任務'+(i+1)+'_未符合數','任務'+(i+1)+'_正確','任務'+(i+1)+'_未符合項目']),'SUS總分',...sus.map((_,i)=>'SUS'+(i+1)),'NPS推薦意願','主觀感受改編總分',...sub.map((_,i)=>'主觀改編'+(i+1)),...modes.map(m=>'偏好_'+m),'偏好呈現順序',...interview.map((_,i)=>'訪談'+(i+1))];rows=records.map(r=>[r.id,r.age,r.gender,r.familiarity,r.condition,r.assignment,r.host||'',r.device,r.started,r.ended,r.total_seconds.toFixed(3),r.total_clicks,r.total_wrong,r.total_errors,r.completed_correctly,...r.tasks.flatMap(t=>[t.seconds.toFixed(3),t.clicks,t.wrong,t.errors,t.correct?1:0,t.missing]),r.sus,...r.sus_items,r.nps,r.subject_total,...r.subject_items,...r.preferences,r.pref_order||'',...r.interview])}return [headers,...rows]}
+function exportData(logs,single=false){const records=single&&lastRun?[lastRun]:runs;if(!records.length)return;const txt='\ufeff'+exportRows(logs,records).map(row=>row.map(quote).join(',')).join('\n');const url=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=(records.length===1?records[0].id:(TEST_COHORT?'TEST_':'')+'全部受試者')+(logs?'_操作紀錄.csv':'_實驗資料.csv');link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+// 每筆待傳資料各用一個鍵，避免不同分頁互相覆寫。
+const queue=new Map(), sending=new Set();
+function enqueue(r,token){
+ const [header,values]=exportRows(false,[r]);
+ const row=Object.fromEntries(header.map((key,i)=>[key,key.endsWith('秒數')?Number(values[i]):values[i]]));
+ const [actionHeader,...logs]=exportRows(true,[r]);
+ const seconds=actionHeader.indexOf('任務內秒數');
+ for(const log of logs)log[seconds]=Number(log[seconds]);
+ const item={action:'submit',station:STATION,token,id:r.id,row,actions:logs};
+ queue.set(token,item);
+ try{localStorage.setItem(QUEUE_PREFIX+token,JSON.stringify(item))}catch(e){storageOK=false}
+ return item;
+}
+function restoreQueue(){
+ try{
+   for(let i=0;i<localStorage.length;i++){
+     const key=localStorage.key(i);
+     if(!key?.startsWith(QUEUE_PREFIX))continue;
+     try{
+       const item=JSON.parse(localStorage.getItem(key));
+       if(item.action==='submit'&&item.station===STATION&&key===QUEUE_PREFIX+item.token)queue.set(item.token,item);
+     }catch(e){storageOK=false}
+   }
+ }catch(e){storageOK=false}
+}
+function uploadStatus(item,status){
+ if(lastRun?.id!==item.id)return;
+ $('excelButton').classList.toggle('hidden',!ADMIN&&status!=='failed');
+ $('saveStatus').textContent=status==='sent'?'✓ 已上傳，可以關閉網頁。':
+   status==='sending'?'上傳中，請勿關閉網頁。':
+   '上傳失敗，會自動重試。請下載 Excel 並將檔案交給研究者。'+(storageOK?'':'本機儲存失敗，請勿關閉或重新整理。');
+}
+async function upload(item){
+ const token=item.token;
+ if(sending.has(token)||CLOUD_URL.startsWith('__'))return;
+ sending.add(token);
+ try{
+   await cloudPost(item);
+   queue.delete(token);
+   try{localStorage.removeItem(QUEUE_PREFIX+token)}catch(e){storageOK=false}
+   uploadStatus(item,'sent');
+ }catch(e){uploadStatus(item,'failed')}
+ finally{sending.delete(token)}
+}
+function retryUploads(){for(const item of queue.values())upload(item)}
+
+// 先載入圖片，避免計時受下載速度影響。
+for(const f of ['mains','sides','drinks','banner'])new Image().src='assets/'+f+'.webp';
+loadHosts();
+home();$('jsCheck').textContent='✓ 互動功能正常，可以填寫資料開始。';
+restoreQueue();
+retryUploads();
+setInterval(retryUploads,15000);
+window.addEventListener('online',retryUploads);
+window.addEventListener('pagehide',()=>{
+ if(CLOUD_URL.startsWith('__')||!navigator.sendBeacon)return;
+ for(const item of queue.values()){
+   try{navigator.sendBeacon(CLOUD_URL,new Blob([JSON.stringify(item)],{type:'text/plain;charset=utf-8'}))}catch(e){}
+ }
+});
+function exportWorkbook(single=false,id=null){
+ const records=id?runs.filter(r=>r.id===id):(single&&lastRun?[lastRun]:runs);
+ if(!records.length)return;
+ const result=exportRows(false,records),log=exportRows(true,records);
+ const data=makeWorkbook([['實驗資料',result],['操作紀錄',log]]);
+ const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const link=document.createElement('a');link.href=url;link.download=(records.length===1?records[0].id:(TEST_COHORT?'TEST_':'')+'全部受試者')+'_完整實驗資料.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function makeWorkbook(sheets){
+ const xml=s=>String(s??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&apos;');
+ const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const col=i=>{let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
+ const sheetXML=(rows)=>decl+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>'+rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
+  let ref=col(j)+(i+1);let isNumber=typeof v==='number'&&Number.isFinite(v);
+  // 只將秒數欄位轉為數字，保留編號與訪談文字。
+  const key=String(rows[0][j]??'');if(i>0&&!isNumber&&typeof v==='string'&&/秒數$/.test(key)&&/^\d+(\.\d+)?$/.test(v))isNumber=true;
+  return isNumber?'<c r="'+ref+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+(i===0?' s="1"':'')+'><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+ }).join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+col(rows[0].length-1)+rows.length+'"/></worksheet>';
+ const entries={
+ '[Content_Types].xml':decl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
+ '_rels/.rels':decl+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':decl+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s[0])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':decl+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rIdStyles" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>',
+ 'xl/styles.xml':decl+'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF30475E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ };
+ sheets.forEach((s,i)=>entries['xl/worksheets/sheet'+(i+1)+'.xml']=sheetXML(s[1]));
+ const enc=new TextEncoder(),parts=[],centrals=[];let offset=0,centralSize=0;
+ const crc=(data)=>{let n=0xffffffff;for(let x of data){n^=x;for(let j=0;j<8;j++)n=(n>>>1)^(0xedb88320&-(n&1))}return (n^0xffffffff)>>>0};
+ for(let [name,content] of Object.entries(entries)){
+  let n=enc.encode(name),d=enc.encode(content),c=crc(d),h=new Uint8Array(30+n.length),v=new DataView(h.buffer);
+  v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,c,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true);h.set(n,30);parts.push(h,d);
+  let ch=new Uint8Array(46+n.length),cv=new DataView(ch.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint32(16,c,true);cv.setUint32(20,d.length,true);cv.setUint32(24,d.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);ch.set(n,46);centrals.push(ch);centralSize+=ch.length;offset+=h.length+d.length;
+ }
+ const e=new Uint8Array(22),ev=new DataView(e.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,centrals.length,true);ev.setUint16(10,centrals.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+ const out=new Uint8Array(offset+centralSize+e.length);let pos=0;for(let p of [...parts,...centrals,e]){out.set(p,pos);pos+=p.length}return out;
+}
+
+</script></html>
