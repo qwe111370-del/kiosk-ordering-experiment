@@ -105,8 +105,8 @@ function createServer() {
     }
     try {
       const url = new URL(req.url, 'http://127.0.0.1:8787');
-      if (req.method === 'GET' && ['/', '/index.html'].includes(url.pathname)) {
-        const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+      if (req.method === 'GET' && ['/', '/index.html', '/admin.html'].includes(url.pathname)) {
+        const html = fs.readFileSync(path.join(root, url.pathname === '/admin.html' ? 'admin.html' : 'index.html'), 'utf8');
         res.writeHead(200, {'Content-Type':'text/html;charset=utf-8'});
         return res.end(html.replace(/const CLOUD_URL='[^']*'/, "const CLOUD_URL='/exec'"));
       }

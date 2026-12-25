@@ -39,9 +39,10 @@ function doPost(e) {
     return out(withLock(() => {
       const body = JSON.parse(e.postData.contents);
       if (!body || !['formal', 'test'].includes(body.station)) throw Error('invalid_station');
-      if (!['assign', 'submit'].includes(body.action)) throw Error('invalid_action');
+      if (!['assign', 'submit', 'admin'].includes(body.action)) throw Error('invalid_action');
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const prefix = body.station === 'test' ? 'test_' : '';
+      if (body.action === 'admin') return admin(ss, prefix, body);
       if (body.action === 'assign') {
         if (typeof body.token !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.token)) throw Error('invalid_token');
         if (body.group !== '' && !GROUPS.includes(body.group)) throw Error('invalid_group');
@@ -124,6 +125,26 @@ function assign(sheet, body) {
   const id = (body.station === 'test' ? 'TEST-' : '') + condition + '-' + seq;
   sheet.appendRow([id, condition, seq, body.token, body.group ? 'manual' : 'auto', now, '', host, body.gender]);
   return {ok: true, id, condition};
+}
+
+function allValues(sheet) {
+  return sheet && sheet.getLastRow() ? sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues() : [];
+}
+
+// 後台查詢，只讀不寫，不需密碼（研究者決定）。不回傳 token，以免有人拿去覆寫作答。
+function admin(ss, prefix, body) {
+  const data = allValues(ss.getSheetByName(prefix + 'data'));
+  if (body.view === 'data') return {ok: true, rows: data};
+  if (body.view === 'actions') return {ok: true, rows: allValues(ss.getSheetByName(prefix + 'actions'))};
+  const header = data[0] || [], results = {};
+  const pick = (row, name) => header.includes(name) ? row[header.indexOf(name)] : '';
+  for (const row of data.slice(1)) results[row[0]] = {correct: pick(row, '正確完成任務數'), seconds: pick(row, '任務總秒數')};
+  const numbering = ss.getSheetByName(prefix + 'numbering'), cutoff = Date.now() - 60 * 60000;
+  const people = (numbering ? assignments(numbering) : []).map(([id, group, , , mode, assigned, completed, host, gender]) => ({
+    id, group, mode, assigned, completed, host, gender, ...results[id],
+    status: completed ? 'done' : new Date(assigned).getTime() > cutoff ? 'active' : 'expired'
+  }));
+  return {ok: true, people};
 }
 
 function findId(sheet, id) {

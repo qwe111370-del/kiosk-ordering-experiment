@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>自助點餐實驗｜研究者後台</title><style>
+:root{--ink:#26221e;--mute:#6b6761;--line:#dedcd7;--bg:#eceae6;--red:#b5202f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:20px 16px}
+h1{font-size:clamp(21px,3vw,28px);margin:4px 0}h2{font-size:19px;margin:0 0 8px}
+.small{font-size:13px;color:var(--mute)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.panel{background:#fff;padding:20px;border-radius:16px;box-shadow:0 2px 14px #0000001a;margin:14px 0}
+button,select{font:inherit;min-height:44px;border-radius:10px;border:1px solid #a9a69f;background:#fff;color:var(--ink);padding:8px 14px}
+button{font-weight:700;cursor:pointer}button:hover:not(:disabled){filter:brightness(.96)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #1f5fae;outline-offset:2px}
+.error{color:var(--red);font-weight:700;min-height:1.6em;margin:8px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.stat{background:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 2px 14px #0000001a}.stat b{display:block;font-size:32px;line-height:1.25}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mute)}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;border-bottom:0}
+</style></head><body><main>
+<div id="board">
+<div class="row"><div><h1>研究者後台</h1><span id="updated" class="small" role="status"></span></div>
+<div class="tools"><select id="station" aria-label="資料來源"><option value="formal">正式資料</option><option value="test">測試資料</option></select><button id="refresh">重新整理</button></div></div>
+<p id="boardError" class="error" role="alert"></p>
+<div id="stats" class="stats"></div>
+<section class="panel"><h2>各組進度</h2><div class="scroll"><table id="groups"></table></div><p class="small">Aa：換頁＋加減按鈕　Ab：換頁＋文字按鈕　Ba：疊窗＋加減按鈕　Bb：疊窗＋文字按鈕</p></section>
+<section class="panel"><div class="row"><h2>受試者</h2><div class="tools"><button data-view="data">下載作答資料</button><button data-view="actions">下載點擊紀錄</button></div></div>
+<div class="scroll"><table id="people"></table></div><p class="small">最新的在最上面。「逾時未完成」是開始超過 60 分鐘仍沒送出問卷，名額已釋放；之後若補傳，狀態會改成已完成。</p></section>
+</div></main>
+<script>
+const CLOUD_URL='https://script.google.com/macros/s/AKfycbyUGINPLOG2MiUZ2XVrd5KR7TT6PTRKvZuYGs6Fjp-pWvwESPiyUTaCmVu3RhMAerxV2Q/exec';
+const $=id=>document.getElementById(id), REFRESH=5*60000;
+const GROUPS=['Aa','Ab','Ba','Bb'], STATUS={done:'✓ 已完成',active:'● 進行中',expired:'– 逾時未完成'};
+const ERRORS={invalid_action:'後端還是舊版，請部署新版本。'};
+let asked=0;
+
+async function ask(view){
+ let data;
+ try{
+  const res=await fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'admin',station:$('station').value,view}),signal:AbortSignal.timeout(45000)});
+  data=await res.json();
+ }catch(e){throw Error('連不上後端，請確認網路後再試。')}
+ if(!data.ok){throw Error(ERRORS[data.error]||'後端發生錯誤：'+data.error+'。')}
+ return data;
+}
+
+// 一律用 textContent 顯示，資料裡若混入網頁語法也不會執行。
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function table(id,heads,rows,foot){
+ const line=(cells,tag)=>{const tr=el('tr');cells.forEach((c,i)=>tr.append(el(tag,c,heads[i][1])));return tr};
+ const head=el('thead'),body=el('tbody');head.append(line(heads.map(h=>h[0]),'th'));rows.forEach(r=>body.append(line(r,'td')));
+ $(id).replaceChildren(head,body);if(foot){const f=el('tfoot');f.append(line(foot,'td'));$(id).append(f)}
+}
+const time=v=>v?new Date(v).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+
+function render(people){
+ const n=f=>people.filter(f).length, done=p=>p.status==='done';
+ $('stats').replaceChildren(...[['已完成',n(done)],['進行中',n(p=>p.status==='active')],['女（已完成）',n(p=>done(p)&&p.gender==='女')],['男（已完成）',n(p=>done(p)&&p.gender==='男')]].map(([k,v])=>{const d=el('div',undefined,'stat');d.append(el('span',k),el('b',v));return d}));
+ const count=list=>[list.filter(done).length,list.filter(p=>p.status==='active').length,list.filter(p=>p.status==='expired').length,list.filter(p=>done(p)&&p.gender==='女').length,list.filter(p=>done(p)&&p.gender==='男').length];
+ table('groups',[['組別'],['已完成','n'],['進行中','n'],['逾時未完成','n'],['女（已完成）','n'],['男（已完成）','n'],['最後編號']],
+  GROUPS.map(g=>{const list=people.filter(p=>p.group===g);return[g,...count(list),list.length?list[list.length-1].id:'尚無']}),['合計',...count(people),'']);
+ table('people',[['編號'],['狀態'],['主持人'],['性別'],['開始'],['完成'],['正確任務','n'],['任務秒數','n']],
+  people.slice().reverse().map(p=>[p.id,STATUS[p.status]+(p.mode==='manual'?'（指定組別）':''),p.host||'未填',p.gender,time(p.assigned),time(p.completed),p.correct===undefined||p.correct===''?'':p.correct+'/5',typeof p.seconds==='number'?p.seconds.toFixed(1):'']));
+ if(!people.length)$('people').append(el('caption','目前還沒有受試者。'));
+}
+
+async function load(){
+ const mine=++asked;$('refresh').disabled=true;$('updated').textContent='更新中…';
+ try{
+  const {people}=await ask('');if(mine!==asked)return;
+  $('boardError').textContent='';
+  render(people);$('updated').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW',{hour12:false})+'，每 5 分鐘自動更新';
+ }catch(e){
+  if(mine!==asked)return;
+  $('boardError').textContent=e.message+($('groups').children.length?'畫面上是上次的資料。':'');$('updated').textContent=''
+ }finally{if(mine===asked)$('refresh').disabled=false}
+}
+// CSV 加上 BOM，Excel 才會正確顯示中文；開頭像公式的文字前面加單引號，避免被執行。
+function csv(rows){
+ return '\ufeff'+rows.map(r=>r.map(v=>{
+  if(typeof v==='number')return v;
+  let s=String(v??'');if(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(s))s=new Date(s).toLocaleString('sv-SE');
+  if(/^[=+\-@\t\r]/.test(s)&&isNaN(Number(s)))s="'"+s;
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+ }).join(',')).join('\r\n');
+}
+async function download(button){
+ const view=button.dataset.view,label=button.textContent,station=$('station').value;button.disabled=true;button.textContent='準備中…';$('boardError').textContent='';
+ try{
+  const {rows}=await ask(view);if(rows.length<2)throw Error('目前沒有資料可以下載。');
+  const a=el('a');a.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));
+  a.download=(station==='test'?'TEST_':'')+(view==='data'?'作答資料_':'點擊紀錄_')+new Date().toLocaleDateString('sv-SE')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ }catch(e){$('boardError').textContent=e.message}
+ finally{button.disabled=false;button.textContent=label}
+}
+
+$('refresh').onclick=load;
+$('station').onchange=()=>{['stats','groups','people'].forEach(id=>$(id).replaceChildren());load()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>download(b));
+setInterval(()=>{if(!document.hidden)load()},REFRESH);
+load();
+</script></body></html>

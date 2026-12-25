@@ -23,9 +23,13 @@
 
 在試算表的 `experimenters` 工作表，從 A2 起每列填一位，網頁重新整理後生效。選單內容任何知道網址的人都看得到。
 
+## 研究者後台
+
+網址：https://qwe111370-del.github.io/kiosk-ordering-experiment/admin.html 。打開就能看各組進度、男女人數、每位受試者的狀態，並下載 CSV。後台沒有密碼，知道網址的人都看得到並能下載匿名資料。
+
 ## 更新
 
-後端修改後，儲存指令碼，在「部署 → 管理部署」編輯原部署，選擇新版本並部署。若網址改變，同步更新 `CLOUD_URL`。前端更新後，確認網址已填妥並重新發佈 `index.html` 與 `assets/`。
+後端修改後，儲存指令碼，在「部署 → 管理部署」編輯原部署，選擇新版本並部署。若網址改變，同步更新 `index.html` 與 `admin.html` 的 `CLOUD_URL`。前端更新後，確認網址已填妥並重新發佈 `index.html`、`admin.html` 與 `assets/`。
 
 ## 資料位置
 
@@ -43,4 +47,4 @@
 
 ## 本機試用
 
-執行 `node tests/mock_server.js` 後開 http://127.0.0.1:8787/?test ，資料只存在記憶體。後端測試為 `node --test tests/backend.test.js`；瀏覽器走查在主控台載入 `/walkthrough.js` 後執行 `await walk()`。
+執行 `node tests/mock_server.js` 後開 http://127.0.0.1:8787/?test ，資料只存在記憶體。後台在 http://127.0.0.1:8787/admin.html 。後端測試為 `node --test tests/backend.test.js`；瀏覽器走查在主控台載入 `/walkthrough.js` 後執行 `await walk()`。
